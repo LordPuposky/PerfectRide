@@ -194,9 +194,3 @@
     grid-column: 1;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .maintenance-card {
-    transition: none;
-  }
-}
