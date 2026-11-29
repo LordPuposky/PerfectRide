@@ -21,20 +21,20 @@
     }
     else
     {
-        <h5 class="text-muted mb-4">@vehicle.Year @vehicle.Make @vehicle.Model</h5>
+        <h2 class="text-muted mb-4 h5">@vehicle.Year @vehicle.Make @vehicle.Model</h2>
 
         <EditForm Model="fuelRecord" OnValidSubmit="HandleSubmit" FormName="add-fuel-record">
             <DataAnnotationsValidator />
             <ValidationSummary class="text-danger" />
 
             <div class="mb-3">
-                <label class="form-label">Date Filled <span class="text-danger">*</span></label>
+                <label class="form-label">Date Filled <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
                 <InputDate class="form-control" @bind-Value="fuelRecord.DateFilled" @bind-Value:format="MM/dd/yyyy" max="@DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.GetCultureInfo("en-US"))" />
                 <ValidationMessage For="() => fuelRecord.DateFilled" class="text-danger" />
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Mileage <span class="text-danger">*</span></label>
+                <label class="form-label">Mileage <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
                 <InputNumber class="form-control" @bind-Value="currentMileage" placeholder="e.g. 45000" required />
                 @if (mileageError)
                 {
@@ -43,13 +43,13 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Gallons <span class="text-danger">*</span></label>
+                <label class="form-label">Gallons <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
                 <InputNumber class="form-control" @bind-Value="fuelRecord.Gallons" placeholder="e.g. 12.5" />
                 <ValidationMessage For="() => fuelRecord.Gallons" class="text-danger" />
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Price Per Gallon <span class="text-danger">*</span></label>
+                <label class="form-label">Price Per Gallon <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
                 <InputNumber class="form-control" @bind-Value="fuelRecord.PricePerGallon" placeholder="e.g. 3.50" />
                 <ValidationMessage For="() => fuelRecord.PricePerGallon" class="text-danger" />
             </div>
