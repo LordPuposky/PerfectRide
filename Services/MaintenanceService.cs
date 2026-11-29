@@ -31,6 +31,40 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
     }
 
     /// <summary>
+    /// Returns, for each of the user's vehicles that has records, how many services it has
+    /// and the date of the most recent one, in a single query.
+    /// Vehicles without records are not in the dictionary.
+    /// </summary>
+    public async Task<Dictionary<int, (int Count, DateOnly LastDate)>> GetServiceSummaryByVehicleAsync(string userId)
+    {
+        var summaries = await context.MaintenanceRecords
+            .Where(r => r.Vehicle!.UserId == userId)
+            .GroupBy(r => r.VehicleId)
+            .Select(g => new
+            {
+                VehicleId = g.Key,
+                Count = g.Count(),
+                LastDate = g.Max(r => r.DatePerformed)
+            })
+            .ToListAsync();
+
+        return summaries.ToDictionary(s => s.VehicleId, s => (s.Count, s.LastDate));
+    }
+
+    /// <summary>
+    /// Returns one Maintenance Schedules for one vehicle. 
+    /// Returns an empty list if the vehicle has no maintenance schedules.
+    /// </summary>
+    public async Task<List<MaintenanceSchedule>> GetMaintenanceSchedulesForVehicleAsync(int vehicleId, string userId)
+    {
+        return await context.MaintenanceSchedules
+        .AsNoTracking()
+        .Where(s => s.VehicleId == vehicleId && s.Vehicle!.UserId == userId)
+        .ToListAsync();
+    }
+
+
+    /// <summary>
     /// Returns one maintenance record, or null if it does not exist
     /// or belongs to another user.
     /// </summary>
@@ -75,6 +109,12 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
         try
         {
             record.MileageTracking = await GetOrCreateReadingAsync(record.VehicleId, record.DatePerformed, mileage);
+            // Link the record to the vehicle's schedule for this service, if there is one.
+            // "Other" keeps the schedule the user chose in the form (it can be none).
+            if (record.MaintenanceItem != MaintenanceItem.Other)
+            {
+                record.MaintenanceScheduleId = await FindScheduleIdAsync(record.VehicleId, record.MaintenanceItem);
+            }
             context.MaintenanceRecords.Add(record);
 
             await context.SaveChangesAsync();
@@ -109,11 +149,15 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
 
         // The vehicle of a record cannot be changed.
         updated.VehicleId = existing.VehicleId;
-        // The form doesn't edit the schedule link. Keep it, unless the service type changed:
-        // a schedule belongs to one service type, so the old link would no longer be valid.
-        updated.MaintenanceScheduleId = updated.MaintenanceItem == existing.MaintenanceItem
-            ? existing.MaintenanceScheduleId
-            : null;
+        // "Other" keeps the schedule the user chose in the form (it can be none).
+        // For the other service types, keep the link if the type is the same.
+        // Otherwise (or if the record had no link), use the vehicle's schedule for this service type.
+        if (updated.MaintenanceItem != MaintenanceItem.Other)
+        {
+            updated.MaintenanceScheduleId = updated.MaintenanceItem == existing.MaintenanceItem && existing.MaintenanceScheduleId is not null
+                ? existing.MaintenanceScheduleId
+                : await FindScheduleIdAsync(existing.VehicleId, updated.MaintenanceItem);
+        }
 
         var oldReading = existing.MileageTracking!;
         bool readingChanged = oldReading.Mileage != mileage || oldReading.DateRecorded != updated.DatePerformed;
@@ -190,6 +234,23 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
     }
 
     /// <summary>
+    /// Returns the id of the vehicle's schedule for this service type, or null if there is none.
+    /// "Other" is not linked automatically; the user chooses its schedule in the form.
+    /// </summary>
+    private async Task<int?> FindScheduleIdAsync(int vehicleId, MaintenanceItem item)
+    {
+        if (item == MaintenanceItem.Other)
+        {
+            return null;
+        }
+
+        return await context.MaintenanceSchedules
+            .Where(s => s.VehicleId == vehicleId && s.MaintenanceItem == item)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
     /// Gets the reading for this vehicle, date, and mileage from MileageTrackingService.
     /// A new reading is not tracked yet, so it is added to the context, as the service guide requires.
     /// </summary>
@@ -230,53 +291,34 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
     /// Applies the business rules from the database guide.
     /// Throws an exception with a user-friendly message if a rule fails.
     /// </summary>
-    private async Task ValidateAsync(MaintenanceRecord record, int mileage, string userId, int? excludedReadingId)
+
+    private async Task ValidateAsync(
+        MaintenanceRecord record,
+        int mileage,
+        string userId,
+        int? excludedReadingId)
     {
         bool ownsVehicle = await context.Vehicles
             .AnyAsync(v => v.Id == record.VehicleId && v.UserId == userId);
+
         if (!ownsVehicle)
         {
-            throw new UnauthorizedAccessException("The vehicle does not belong to the current user.");
+            throw new UnauthorizedAccessException(
+                "The vehicle does not belong to the current user.");
         }
 
-        if (mileage < 0 || mileage > 999999)
-        {
-            throw new ArgumentException("Mileage must be between 0 and 999,999.");
-        }
+        // Validate mileage against the vehicle's existing mileage history.
+        await mileageTrackingService.ValidateMileageAsync(
+            record.VehicleId,
+            record.DatePerformed,
+            mileage,
+            excludedReadingId);
 
-        // An odometer never goes backward: the mileage must fit between
-        // the readings recorded before and after this date for the same vehicle.
-        var otherReadings = context.MileageTrackings
-            .Where(m => m.VehicleId == record.VehicleId);
-        if (excludedReadingId is int readingId)
-        {
-            otherReadings = otherReadings.Where(m => m.Id != readingId);
-        }
-
-        var usCulture = CultureInfo.GetCultureInfo("en-US");
-        var date = record.DatePerformed.ToString("MMM d, yyyy", usCulture);
-
-        int? highestBefore = await otherReadings
-            .Where(m => m.DateRecorded < record.DatePerformed)
-            .MaxAsync(m => (int?)m.Mileage);
-        if (highestBefore is int before && mileage < before)
+        if (record.MaintenanceItem == MaintenanceItem.Other &&
+            string.IsNullOrWhiteSpace(record.Description))
         {
             throw new ArgumentException(
-                $"The mileage cannot be lower than {before.ToString("N0", usCulture)} mi, which was recorded before {date}.");
-        }
-
-        int? lowestAfter = await otherReadings
-            .Where(m => m.DateRecorded > record.DatePerformed)
-            .MinAsync(m => (int?)m.Mileage);
-        if (lowestAfter is int after && mileage > after)
-        {
-            throw new ArgumentException(
-                $"The mileage cannot be higher than {after.ToString("N0", usCulture)} mi, which was recorded after {date}.");
-        }
-
-        if (record.MaintenanceItem == MaintenanceItem.Other && string.IsNullOrWhiteSpace(record.Description))
-        {
-            throw new ArgumentException("A description is required when the maintenance item is Other.");
+                "A description is required when the maintenance item is Other.");
         }
 
         // The same service can't be logged twice for the same vehicle on the same date.
@@ -293,6 +335,9 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
             if (isDuplicate)
             {
                 var serviceName = DisplayNameHelper.ToDisplayName(record.MaintenanceItem);
+                var usCulture = CultureInfo.GetCultureInfo("en-US");
+                var date = record.DatePerformed.ToString("MMM d, yyyy", usCulture);
+
                 throw new ArgumentException(
                     $"{serviceName} is already recorded for this vehicle on {date}. Please edit that record instead.");
             }
@@ -305,9 +350,11 @@ public class MaintenanceService(ApplicationDbContext context, MileageTrackingSer
                 .AnyAsync(s => s.Id == scheduleId
                     && s.VehicleId == record.VehicleId
                     && s.MaintenanceItem == record.MaintenanceItem);
+
             if (!scheduleMatches)
             {
-                throw new ArgumentException("The maintenance schedule must belong to the same vehicle and service type.");
+                throw new ArgumentException(
+                    "The maintenance schedule must belong to the same vehicle and service type.");
             }
         }
     }

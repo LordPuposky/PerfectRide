@@ -1,4 +1,5 @@
 @page "/authenticated/fuel/edit/{Id:int}"
+@using System.Globalization
 @using PerfectRide.Data
 @using PerfectRide.Services
 @using Microsoft.EntityFrameworkCore
@@ -27,7 +28,7 @@
 
             <div class="mb-3">
                 <label class="form-label">Date Filled <span class="text-danger">*</span></label>
-                <InputDate class="form-control" @bind-Value="fuelRecord.DateFilled" @bind-Value:format="MM/dd/yyyy" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                <InputDate class="form-control" @bind-Value="fuelRecord.DateFilled" @bind-Value:format="MM/dd/yyyy" max="@DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.GetCultureInfo("en-US"))" />
                 <ValidationMessage For="() => fuelRecord.DateFilled" class="text-danger" />
             </div>
 
@@ -77,16 +78,16 @@
     private bool mileageError = false;
     private string? errorMessage;
     private string? userId;
-
     protected override async Task OnInitializedAsync()
     {
+
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         userId = authState.User
             .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
         if (userId == null)
         {
-            Nav.NavigateTo("/account/login");
+            Nav.NavigateTo("/account/login", forceLoad: true);
             return;
         }
 
@@ -100,16 +101,17 @@
             Nav.NavigateTo("/authenticated/vehicles");
             return;
         }
-
         currentMileage = fuelRecord.MileageTracking?.Mileage;
     }
 
     private async Task HandleSubmit()
     {
-        mileageError = currentMileage == null || currentMileage < 0 || currentMileage > 999999;
+        errorMessage = null;
+
         if (mileageError) return;
 
         if (fuelRecord == null) return;
+
 
         if (fuelRecord.Vehicle?.UserId != userId)
         {
@@ -124,7 +126,9 @@
         }
 
         var vehicleId = fuelRecord.VehicleId;
+
         var oldMileageTracking = fuelRecord.MileageTracking;
+
 
         var newFuelRecord = new FuelRecord
         {
@@ -162,18 +166,32 @@
                 MileageSource.FuelRecord
             );
 
-            if (Db.Entry(mileageTracking).State == Microsoft.EntityFrameworkCore.EntityState.Detached)
+            try
             {
-                Db.MileageTrackings.Add(mileageTracking);
+                await MileageTrackingService.ValidateMileageAsync(
+                    vehicleId,
+                    fuelRecord.DateFilled,
+                    currentMileage!.Value,
+                    mileageTracking.Id
+                );
+
+                if (Db.Entry(mileageTracking).State == Microsoft.EntityFrameworkCore.EntityState.Detached)
+                {
+                    Db.MileageTrackings.Add(mileageTracking);
+                }
+
+                newFuelRecord.MileageTracking = mileageTracking;
+                Db.FuelRecords.Add(newFuelRecord);
+
+                await Db.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                Nav.NavigateTo($"/authenticated/vehicles/{vehicleId}");
             }
-
-            newFuelRecord.MileageTracking = mileageTracking;
-            Db.FuelRecords.Add(newFuelRecord);
-
-            await Db.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            Nav.NavigateTo($"/authenticated/vehicles/{vehicleId}");
+            catch (ArgumentException ex)
+            {
+                errorMessage = ex.Message;
+            }
         }
         catch
         {
