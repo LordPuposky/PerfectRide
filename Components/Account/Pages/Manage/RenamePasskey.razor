@@ -8,6 +8,11 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject IdentityRedirectManager RedirectManager
 
+<PageTitle>Rename Passkey - PerfectRide</PageTitle>
+<HeadContent>
+    <meta name="description" content="Rename a passkey used to sign in to your PerfectRide account." />
+</HeadContent>
+
 <EditForm Model="Input" OnValidSubmit="Rename" FormName="rename-passkey" method="post">
     <DataAnnotationsValidator />
     @if (passkey?.Name is { } name)

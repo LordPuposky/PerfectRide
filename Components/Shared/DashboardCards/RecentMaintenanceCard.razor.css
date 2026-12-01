@@ -55,6 +55,7 @@
 
 .service-empty {
   margin: 0;
-  color: #687985;
+  color: #526a78;
   font-size: 0.86rem;
+  font-weight: 600;
 }
