@@ -30,6 +30,11 @@ Car and motorcycle owners who want to keep their maintenance records organized a
 - Joseph Bowen
 - Yesid Augusto Romero Ruiz
 
+## Live App and User Guide
+
+- Live app: https://perfectride.onrender.com
+- User guide: [USER_GUIDE.md](USER_GUIDE.md)
+
 ## Project Status
 
-In planning. This README will be updated as the project progresses.
+Feature complete. Final testing and documentation in progress.
