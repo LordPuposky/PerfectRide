@@ -15,20 +15,20 @@
         <ValidationSummary class="text-danger" />
 
         <div class="mb-3">
-            <label class="form-label">Year <span class="text-danger">*</span></label>
+            <label class="form-label">Year <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
             <InputNumber class="form-control" @bind-Value="vehicle.Year" placeholder="e.g. 2017" min="1900"
                          max="2300" />
             <ValidationMessage For="() => vehicle.Year" class="text-danger" />
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Make <span class="text-danger">*</span></label>
+            <label class="form-label">Make <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
             <InputText class="form-control" @bind-Value="vehicle.Make" placeholder="e.g. Toyota" />
             <ValidationMessage For="() => vehicle.Make" class="text-danger" />
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Model <span class="text-danger">*</span></label>
+            <label class="form-label">Model <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
             <InputText class="form-control" @bind-Value="vehicle.Model" placeholder="e.g. Camry" />
             <ValidationMessage For="() => vehicle.Model" class="text-danger" />
         </div>
@@ -46,7 +46,7 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Current Mileage <span class="text-danger">*</span></label>
+            <label class="form-label">Current Mileage <span class="text-danger fw-bold" aria-hidden="true">*</span></label>
             <InputNumber class="form-control" @bind-Value="currentMileage" placeholder="e.g. 45000" min="0"
                          max="999999" />
             @if (mileageError)
@@ -122,7 +122,6 @@
             } else
             {
                 Nav.NavigateTo("/account/login", forceLoad: true);
-            };
-        }
+            }
     }
 }

@@ -11,7 +11,12 @@
 <div class="container mt-4">
     <h1>Edit Vehicle</h1>
 
-    @if (vehicle == null)
+    @if (unauthorizedMessage != null)
+    {
+        <div class="alert alert-warning">@unauthorizedMessage</div>
+        <a href="/authenticated/vehicles" class="btn btn-secondary mt-2">Back to Vehicles</a>
+    }
+    else if (vehicle == null)
     {
         <p>Loading...</p>
     }
@@ -36,7 +41,7 @@
             <div class="mb-3">
                 <label class="form-label">Model <span class="text-danger">*</span></label>
                 <InputText class="form-control" @bind-Value="vehicle.Model" placeholder="e.g. Camry" />
-                <ValidationMessage For="() => vehicle.Model" class="text-danger" />
+                <ValidationMessage For="() => vehicle.Make" class="text-danger" />
             </div>
 
             <div class="mb-3">
@@ -68,17 +73,14 @@
 
     private Vehicle? vehicle;
     private string? errorMessage;
+    private string? unauthorizedMessage;
+    private string? userId;
+
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        var userId = authState.User
+        userId = authState.User
             .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-
-        if (userId == null)
-        {
-            Nav.NavigateTo("/account/login", forceLoad: true);
-            return;
-        }
 
         if (userId == null)
         {
@@ -88,12 +90,31 @@
 
         vehicle = await Db.Vehicles
             .FirstOrDefaultAsync(v => v.Id == Id && v.UserId == userId);
+
+        if (vehicle == null)
+        {
+            bool vehicleExists = await Db.Vehicles.AnyAsync(v => v.Id == Id);
+            if (vehicleExists)
+            {
+                unauthorizedMessage = "You cannot edit another user's vehicle.";
+            }
+            else
+            {
+                Nav.NavigateTo("/authenticated/vehicles");
+            }
+        }
     }
 
     private async Task HandleSubmit()
     {
         if (vehicle == null) return;
-      
+
+        if (vehicle.UserId != userId)
+        {
+            errorMessage = "You do not have permission to edit this vehicle.";
+            return;
+        }
+
         try
         {
             await Db.SaveChangesAsync();
