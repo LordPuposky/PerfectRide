@@ -12,6 +12,9 @@
 @* Page to edit an existing maintenance record. Reuses the shared MaintenanceForm. *@
 
 <PageTitle>Edit Service - PerfectRide</PageTitle>
+<HeadContent>
+    <meta name="description" content="Update the details of a maintenance service in your vehicle's service history." />
+</HeadContent>
 
 @if (_isLoading)
 {
@@ -21,7 +24,7 @@ else if (_record is null || _model is null)
 {
     <h1>Service not found</h1>
     <p>This service does not exist or does not belong to your account.</p>
-    <p><a class="btn btn-outline-secondary" href="/authenticated/maintenance">&larr; Back to all vehicles</a></p>
+    <p><a class="btn btn-outline-dark" href="/authenticated/maintenance">&larr; Back to maintenance records</a></p>
 }
 else
 {

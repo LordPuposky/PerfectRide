@@ -13,6 +13,9 @@
 @* Page to log a new maintenance service for one vehicle. *@
 
 <PageTitle>Add Service - PerfectRide</PageTitle>
+<HeadContent>
+    <meta name="description" content="Add a completed maintenance service to your vehicle's service history." />
+</HeadContent>
 
 @if (_isLoading)
 {
@@ -22,7 +25,7 @@ else if (_vehicle is null)
 {
     <h1>Vehicle not found</h1>
     <p>This vehicle does not exist or does not belong to your account.</p>
-    <p><a class="btn btn-outline-secondary" href="/authenticated/maintenance">&larr; Back to all vehicles</a></p>
+    <p><a class="btn btn-outline-dark" href="/authenticated/maintenance">&larr; Back to maintenance records</a></p>
 }
 else
 {

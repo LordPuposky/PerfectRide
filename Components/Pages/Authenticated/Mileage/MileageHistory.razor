@@ -7,6 +7,9 @@
 @rendermode InteractiveServer
 
 <PageTitle>Mileage History - PerfectRide</PageTitle>
+<HeadContent>
+    <meta name="description" content="Review the odometer readings recorded for your vehicles over time." />
+</HeadContent>
 
 <div class="container mt-4">
     @if (vehicle == null && !loadError)
@@ -16,16 +19,16 @@
     else if (loadError)
     {
         <div class="alert alert-danger">Something went wrong while loading the mileage history. Please try again.</div>
-        <a href="/authenticated/mileage" class="btn btn-outline-secondary">Back to Vehicles</a>
+        <a href="/authenticated/mileage" class="btn btn-outline-dark">Back to Vehicles</a>
     }
     else
     {
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h1>Mileage History</h1>
-            <a href="/authenticated/mileage" class="btn btn-outline-secondary">Back to Vehicles</a>
+            <a href="/authenticated/mileage" class="btn btn-outline-dark">Back to Vehicles</a>
         </div>
 
-        <h5 class="text-muted mb-4">@vehicle!.Year @vehicle.Make @vehicle.Model</h5>
+        <h2 class="text-muted mb-4 h5">@vehicle!.Year @vehicle.Make @vehicle.Model</h2>
 
         <a href="/authenticated/mileage/add?vehicleId=@vehicle.Id" class="btn btn-primary mb-3">Log Odometer Reading</a>
 

@@ -7,6 +7,9 @@
 @rendermode InteractiveServer
 
 <PageTitle>Mileage Tracking - PerfectRide</PageTitle>
+<HeadContent>
+    <meta name="description" content="View current mileage for your vehicles, log odometer readings, and review mileage history." />
+</HeadContent>
 
 <div class="container mt-4">
     <h1>Mileage Tracking</h1>
@@ -18,34 +21,35 @@
     }
     else if (vehicles.Count == 0)
     {
-        <p>You do not have any vehicles yet. <a href="/authenticated/vehicles/add">Add a vehicle</a> to start tracking mileage.</p>
-    }
+        <p>You do not have any vehicles yet. <a href="/authenticated/vehicles/add">Add a vehicle</a> to start tracking
+            mileage.</p>
+        }
     else
-    {
-        <ul class="list-unstyled">
-            @foreach (var vehicle in vehicles)
-            {
-                var vehicleName = $"{vehicle.Year} {vehicle.Make} {vehicle.Model}";
-                var latestMileage = mileageData.TryGetValue(vehicle.Id, out int mileage) ? mileage : 0;
+        {
+            <ul class="list-unstyled">
+                @foreach (var vehicle in vehicles)
+                {
+                    var vehicleName = $"{vehicle.Year} {vehicle.Make} {vehicle.Model}";
+                    var latestMileage = mileageData.TryGetValue(vehicle.Id, out int mileage) ? mileage : 0;
 
-                <li class="card mb-3">
-                    <div class="card-body">
-                        <h2 class="h5 card-title">@vehicleName</h2>
-                        <p class="mb-2">
-                            <strong>Current Mileage:</strong> @latestMileage.ToString("N0") miles
-                        </p>
-                        <a class="btn btn-primary me-2" href="/authenticated/mileage/add?vehicleId=@vehicle.Id">
-                            Log Odometer Reading
-                        </a>
-                        <a class="btn btn-outline-primary" href="/authenticated/mileage/history?vehicleId=@vehicle.Id">
-                            View History
-                        </a>
-                    </div>
-                </li>
-            }
-        </ul>
-    }
-</div>
+                    <li class="card mb-3">
+                        <div class="card-body">
+                            <h2 class="h5 card-title">@vehicleName</h2>
+                            <p class="mb-2">
+                                <strong>Current Mileage:</strong> @latestMileage.ToString("N0") miles
+                            </p>
+                            <a class="btn btn-primary me-2" href="/authenticated/mileage/add?vehicleId=@vehicle.Id">
+                                Log Odometer Reading
+                            </a>
+                            <a class="btn btn-outline-primary" href="/authenticated/mileage/history?vehicleId=@vehicle.Id">
+                                View History
+                            </a>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
 
 @code {
     private List<Vehicle> vehicles = new();
@@ -72,13 +76,16 @@
                 .ThenBy(v => v.Make)
                 .ToListAsync();
 
+            var allMileage = await Db.MileageTrackings
+                .Where(m => m.Vehicle!.UserId == userId)
+                .OrderByDescending(m => m.DateRecorded)
+                .ToListAsync();
+
             foreach (var vehicle in vehicles)
             {
-                var latest = await Db.MileageTrackings
+                var latest = allMileage
                     .Where(m => m.VehicleId == vehicle.Id)
-                    .OrderByDescending(m => m.DateRecorded)
-                    .FirstOrDefaultAsync();
-
+                    .FirstOrDefault();
                 mileageData[vehicle.Id] = latest?.Mileage ?? 0;
             }
         }
