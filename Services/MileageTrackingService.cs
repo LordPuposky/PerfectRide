@@ -83,7 +83,7 @@ public class MileageTrackingService(ApplicationDbContext context)
         .OrderByDescending(m => m.Mileage)
         .FirstOrDefaultAsync();
 
-        var endingDate = endingDateRecord?.DateRecorded ?? DateOnly.FromDateTime(DateTime.Now);
+        var endingDate = DateOnly.FromDateTime(DateTime.Now);
 
         return (beginningDate, endingDate);
     }
