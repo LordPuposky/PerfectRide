@@ -35,11 +35,6 @@ public class ScheduledServicesHelper(MileageTrackingService mileageTrackingServi
         maintenanceRecordsWithSchedules = maintenanceRecords
         .Where(r => r.MaintenanceScheduleId != null)
         .ToList();
-        Console.WriteLine("****************************************************************************************");
-        Console.WriteLine(maintenanceSchedules.Count);
-        Console.WriteLine(maintenanceRecordsWithSchedules.Count);
-        Console.WriteLine(uncompletedSchedules.Count);
-
 
         // Extract only maintenanceSchedules with no associated Maintenance Records
         uncompletedSchedules = maintenanceSchedules
