@@ -63,6 +63,7 @@ builder.Services.AddScoped<MileageService>();
 builder.Services.AddScoped<FuelService>();
 builder.Services.AddScoped<MaintenanceScheduleService>();
 builder.Services.AddScoped<ScheduledServicesHelper>();
+builder.Services.AddScoped<PerfectRide.Services.DocumentService>();
 
 var app = builder.Build();
 
@@ -98,5 +99,22 @@ app.MapRazorComponents<App>()
 
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
+
+app.MapGet("/api/documents/{id:int}", async (
+    int id,
+    System.Security.Claims.ClaimsPrincipal user,
+    PerfectRide.Services.DocumentService documentService) =>
+{
+    var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrEmpty(userId))
+        return Results.Unauthorized();
+
+    var result = await documentService.GetDocumentStreamAsync(id, userId);
+    if (result is null)
+        return Results.NotFound();
+
+    // Diffuse le fichier de manière sécurisée sans exposer l'URL du Blob
+    return Results.File(result.Value.Content, result.Value.ContentType, enableRangeProcessing: true);
+}).RequireAuthorization();
 
 app.Run();

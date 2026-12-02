@@ -1,0 +1,141 @@
+﻿@page "/authenticated/documents"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using PerfectRide.Data
+
+<PageTitle>Documents - PerfectRide</PageTitle>
+
+<div class="container py-4">
+    <h2 class="mb-4">Documents du Véhicule</h2>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">@errorMessage</div>
+    }
+
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success" role="alert">@successMessage</div>
+    }
+
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header card-header-brand">
+            <h5 class="mb-0">Ajouter un document</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Véhicule *</label>
+                    <select class="form-select" @bind="selectedVehicleId">
+                        <option value="0">-- Sélectionner un véhicule --</option>
+                        @foreach (var v in userVehicles)
+                        {
+                            <option value="@v.Id">@v.Year @v.Make @v.Model</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Catégorie *</label>
+                    <select class="form-select" @bind="selectedDocumentType">
+                        <option value="@DocumentType.Insurance">Assurance (Insurance)</option>
+                        <option value="@DocumentType.Registration">Immatriculation (Registration)</option>
+                        <option value="@DocumentType.Receipt">Reçu / Facture (Receipt)</option>
+                        <option value="@DocumentType.Warranty">Garantie (Warranty)</option>
+                        <option value="@DocumentType.Other">Autre (Other)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Nom du document *</label>
+                    <input type="text" class="form-control" maxlength="60" placeholder="Ex: Assurance 2026" @bind="documentName" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Description (optionnel)</label>
+                    <input type="text" class="form-control" maxlength="500" placeholder="Détails supplémentaires..." @bind="documentDescription" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Fichier (PDF, JPG, PNG - Max 10 Mo) *</label>
+                    <InputFile OnChange="HandleFileSelected" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-primary mt-3" @onclick="UploadFileAsync" disabled="@isUploading">
+                @(isUploading ? "Envoi en cours..." : "Téléverser le document")
+            </button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header card-header-brand-secondary">
+            <h5 class="mb-0">Documents enregistrés</h5>
+        </div>
+        <div class="card-body">
+            @if (documents.Count == 0)
+            {
+                <p class="text-muted mb-0">Aucun document enregistré pour vos véhicules.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Nom</th>
+                                <th>Catégorie</th>
+                                <th>Fichier</th>
+                                <th>Véhicule</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var doc in documents)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@doc.Name</strong>
+                                        @if (!string.IsNullOrWhiteSpace(doc.Description))
+                                        {
+                                            <div class="small text-muted">@doc.Description</div>
+                                        }
+                                    </td>
+                                    <td><span class="badge bg-secondary">@doc.DocumentType</span></td>
+                                    <td>@doc.FileName</td>
+                                    <td>@(doc.Vehicle != null ? $"{doc.Vehicle.Year} {doc.Vehicle.Make} {doc.Vehicle.Model}" : "-")</td>
+                                    <td>@doc.DateUploaded.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-primary me-2" @onclick="() => PreviewDocument(doc)">
+                                            Visualiser
+                                        </button>
+                                        <a class="btn btn-sm btn-outline-secondary me-2" href="/api/documents/@doc.Id" download="@doc.FileName">
+                                            Télécharger
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteDocumentAsync(doc.Id)">
+                                            Supprimer
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (previewDocument != null)
+    {
+        <div class="card mt-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Aperçu : <strong>@previewDocument.Name</strong> (@previewDocument.FileName)</span>
+                <button type="button" class="btn-close" aria-label="Fermer" @onclick="ClosePreview"></button>
+            </div>
+            <div class="card-body p-0">
+                <iframe src="@previewUrl" style="width:100%; height:600px; border:none;" title="Aperçu du document"></iframe>
+            </div>
+        </div>
+    }
+</div>
